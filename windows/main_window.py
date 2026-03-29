@@ -219,29 +219,27 @@ class JsonTransTool:
         if data_list is None:
             data_list = []
 
-        # obj가 딕셔너리인 경우
         if isinstance(obj, dict):
             for k, v in obj.items():
                 new_path = f"{path}.{k}" if path else k
-                self.find_strings(v, new_path, data_list, filename) # 재귀 호출
+                self.find_strings(v, new_path, data_list, filename)
 
-        # obj가 리스트인 경우
         elif isinstance(obj, list):
             for i, v in enumerate(obj):
                 new_path = f"{path}[{i}]"
-                self.find_strings(v, new_path, data_list, filename) # 재귀 호출
+                self.find_strings(v, new_path, data_list, filename)
 
-        # obj가 문자열인 경우
         elif isinstance(obj, str) and obj.strip():
             is_dialogue_path_old = re.search(r'\.value(\.(\d+))?$|\.value\[\d+\]$', path)
             is_jrl_text_path = re.search(r'\.Text\.value\.\d+$', path)
             is_any_value_number = re.search(r'\.value\.(\d+)$|\.value\[(\d+)\]$', path)
+            is_specific_key_value = re.search(r'\.(Tag|LocName|LocalizedName|Description|FirstName|LastName|Name|Comment)\.(value(\.\d+)?$|value\[\d+\]$)', path)
 
-            if is_dialogue_path_old or is_jrl_text_path or is_any_value_number:
+            if is_dialogue_path_old or is_jrl_text_path or is_any_value_number or is_specific_key_value:
                 text_val = obj.strip()
                 clean_text = re.sub(r'<[^>]+>', '', text_val).strip()
                 if not clean_text or ("_" in text_val):
-                    return # 조건에 맞지 않으면 추출 X
+                    return
 
                 data_list.append({
                     'File': filename,
@@ -585,15 +583,59 @@ class JsonTransTool:
         self.window.translate_pushButton.clicked.connect(self.translate_text)
         self.window.insert_pushButton.clicked.connect(self.rebuild_json)
         self.window.modelRefresh_pushButton.clicked.connect(self.refresh_models)
-
         self.window.csvLoad_pushButton.clicked.connect(self.load_csv)
         self.window.delLine_pushButton.clicked.connect(self.delete_mismatched_lines)
         self.window.verification_pushButton.clicked.connect(self.verify_translations)
-
         self.window.allStop_pushButton.clicked.connect(self.stop_verification_or_translation)
         self.window.allStop_pushButton.setEnabled(False)
-
         self.window.saveCSV_pushButton.clicked.connect(self.save_current_table_to_csv)            
+
+    def save_current_table_to_csv(self):
+        """현재 테이블의 모든 내용을 CSV 파일로 저장합니다."""
+        if not self.target_dir:
+            QMessageBox.warning(self.window, "주의", "먼저 폴더를 선택해주세요.")
+            return
+
+        # 저장할 CSV 파일 경로 선택
+        # 기본 이름을 trans.csv로 설정
+        initial_path = os.path.join(self.target_dir, "trans.csv")
+        csv_path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            "CSV 저장",
+            initial_path,
+            "CSV Files (*.csv);;All Files (*)"
+        )
+
+        if not csv_path:
+            return # 사용자가 취소함
+
+        try:
+            with open(csv_path, 'w', encoding='utf-8-sig', newline='') as f:
+                writer = csv.writer(f)
+                # CSV 헤더 작성
+                writer.writerow(CSV_HEADERS) # utils.constants 에 정의된 헤더 사용
+
+                # 테이블의 모든 행을 순회
+                row_count = self.window.result_tableWidget.rowCount() # <- row_count 정의
+                for row in range(row_count):
+                    # 각 열의 내용을 가져와서 CSV 행으로 작성
+                    row_data = []
+                    for col_idx in range(self.window.result_tableWidget.columnCount()):
+                        item = self.window.result_tableWidget.item(row, col_idx)
+                        # 셀 위젯(CheckBox)은 제외하고 텍스트만 저장
+                        if item is not None:
+                            row_data.append(item.text())
+                        else:
+                            # item이 None인 경우 (예: 셀 위젯만 있는 경우) 빈 문자열 추가
+                            row_data.append("")
+                    writer.writerow(row_data)
+
+            self.log_message(f"CSV 저장 완료: {csv_path}")
+            QMessageBox.information(self.window, "완료", f"테이블 내용이 {os.path.basename(csv_path)} 파일로 저장되었습니다.")
+
+        except Exception as e:
+            self.log_message(f"CSV 저장 실패: {e}")
+            QMessageBox.critical(self.window, "오류", f"CSV 파일 저장 실패: {e}")
 
     def _set_ui_enabled(self, enabled: bool):
         self.window.translate_pushButton.setEnabled(enabled)
@@ -983,71 +1025,98 @@ class JsonTransTool:
                 continue
 
             try:
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    content = json.load(f)
-
-                change_count = 0
-                self.log_message(f"INFO_FILE_PROCESSING: Processing file {filename}, total items to process: {len(items)}") # 디버깅: 파일 처리 시작
-                for item in items:
-                    path = item['KeyPath']
-                    translated_text = item['Translated']
-
-                    # 경로 분리 로직 수정 시작
-                    # 예: "Creature List.value[0].ItemList.value[0].DescIdentified.value.0"
-                    # -> ["Creature List", "value", "0", "ItemList", "value", "0", "DescIdentified", "value", "0"] 로 분리
-                    parts = path.split('.')
-                    keys = []
-                    for part in parts:
-                        # part 내에서 [INDEX] 를 분리
-                        # re.split을 사용하여 [로 분리하고, 첫 번째는 키, 이후는 [인덱스]
-                        sub_parts = re.split(r'(\[[0-9]+\])', part)
-                        # sub_parts 예: ['value', '[0]', '', '[1]'] 또는 ['Creature List']
-                        for sp in sub_parts:
-                            if sp: # 빈 문자열 제외
-                                if sp.startswith('[') and sp.endswith(']'):
-                                    # 인덱스 부분 [0] -> 0
-                                    keys.append(sp[1:-1]) # [] 제거
-                                else:
-                                    # 키 부분
-                                    keys.append(sp)
-
-                    self.log_message(f"DEBUG_PATH_SPLIT: Path '{path}' -> Keys {keys}") # 디버깅용
-
+                content = None
+                # UTF-8로 먼저 시도
+                try:
+                    with open(file_path, 'r', encoding='utf-8') as f: # <- 수정됨
+                        content = json.load(f)
+                        self.log_message(f"DEBUG_REBUILD_LOAD: Loaded {filename} as UTF-8") # 디버깅용
+                except UnicodeDecodeError:
+                    self.log_message(f"INFO_REBUILD_LOAD: UTF-8 failed for {filename}, trying CP949")
                     try:
-                        target = content
-                        # 마지막 키를 제외한 경로 탐색
-                        for k_idx, k in enumerate(keys[:-1]):
-                            if k.isdigit(): # 인덱스 문자열인지 확인
-                                idx = int(k)
-                                self.log_message(f"  DEBUG_NAVIGATE_LIST: Accessing index {idx} in target (type: {type(target)})") # 디버깅: 리스트 접근
-                                target = target[idx]
-                            else: # 키 이름
-                                self.log_message(f"  DEBUG_NAVIGATE_DICT: Accessing key '{k}' in target (type: {type(target)})") # 디버깅: 딕셔너리 접근
-                                target = target[k]
+                        # UTF-8 실패 시 CP949 (한국어 윈도우 기본 인코딩)로 시도
+                        with open(file_path, 'r', encoding='cp949') as f: # <- 수정됨
+                            content = json.load(f)
+                            self.log_message(f"DEBUG_REBUILD_LOAD: Loaded {filename} as CP949") # 디버깅용
+                    except UnicodeDecodeError:
+                        self.log_message(f"INFO_REBUILD_LOAD: CP949 failed for {filename}, trying EUC-KR")
+                        try:
+                            # 필요 시 EUC-KR 등 다른 인코딩도 시도 가능
+                            with open(file_path, 'r', encoding='euc_kr') as f: # <- 수정됨
+                                content = json.load(f)
+                                self.log_message(f"DEBUG_REBUILD_LOAD: Loaded {filename} as EUC-KR") # 디버깅용
+                        except Exception as e2:
+                            raise e2 # 모든 인코딩 시도 실패, 최종 예외 발생
+                    except Exception as e1:
+                        raise e1 # CP949 시도 중 다른 오류 발생
+                except Exception as e0:
+                    raise e0 # UTF-8 시도 중 다른 오류 발생
 
-                        # 마지막 키로 값 변경
-                        last_key = keys[-1]
-                        if last_key.isdigit():
-                            final_idx = int(last_key)
-                            self.log_message(f"  DEBUG_CHANGE_VALUE: Setting target[{final_idx}] = '{translated_text[:30]}...'") # 디버깅: 값 변경
-                            target[final_idx] = translated_text
-                        else:
-                            self.log_message(f"  DEBUG_CHANGE_VALUE: Setting target['{last_key}'] = '{translated_text[:30]}...'") # 디버깅: 값 변경
-                            target[last_key] = translated_text
-                        change_count += 1
-                        self.log_message(f"  DEBUG_CHANGE_SUCCESS: Incremented change_count to {change_count}") # 디버깅: 성공
-                    except (KeyError, IndexError, TypeError) as e:
-                        self.log_message(f"⚠️ 경로 오류 ({path}, Keys: {keys}): {e}")
-                        continue # 다음 항목으로 넘어감
+                # content가 성공적으로 로드되었을 경우에만 번역 적용 로직 실행
+                if content is not None:
+                    change_count = 0
+                    self.log_message(f"INFO_FILE_PROCESSING: Processing file {filename}, total items to process: {len(items)}") # 디버깅: 파일 처리 시작
+                    for item in items:
+                        path = item['KeyPath']
+                        translated_text = item['Translated']
 
-                self.log_message(f"INFO_FILE_SUMMARY: File {filename}, processed items: {len(items)}, successful changes: {change_count}") # 디버깅: 파일 처리 요약
-                if change_count > 0:
-                    with open(file_path, 'w', encoding='utf-8') as f:
-                        json.dump(content, f, ensure_ascii=False, indent=4)
-                    self.log_message(f"✅ {filename}: {change_count}개 적용, 파일 저장 성공")
-                    applied_count += change_count
-                else:
-                    self.log_message(f"ℹ️ {filename}: 변경 사항 없음, 저장 생략")
+                        # 경로 분리 로직 수정 시작
+                        # 예: "Creature List.value[0].ItemList.value[0].DescIdentified.value.0"
+                        # -> ["Creature List", "value", "0", "ItemList", "value", "0", "DescIdentified", "value", "0"] 로 분리
+                        parts = path.split('.')
+                        keys = []
+                        for part in parts:
+                            # part 내에서 [INDEX] 를 분리
+                            # re.split을 사용하여 [로 분리하고, 첫 번째는 키, 이후는 [인덱스]
+                            sub_parts = re.split(r'(\[[0-9]+\])', part)
+                            # sub_parts 예: ['value', '[0]', '', '[1]'] 또는 ['Creature List']
+                            for sp in sub_parts:
+                                if sp: # 빈 문자열 제외
+                                    if sp.startswith('[') and sp.endswith(']'):
+                                        # 인덱스 부분 [0] -> 0
+                                        keys.append(sp[1:-1]) # [] 제거
+                                    else:
+                                        # 키 부분
+                                        keys.append(sp)
+
+                        self.log_message(f"DEBUG_PATH_SPLIT: Path '{path}' -> Keys {keys}") # 디버깅용
+
+                        try:
+                            target = content
+                            # 마지막 키를 제외한 경로 탐색
+                            for k_idx, k in enumerate(keys[:-1]):
+                                if k.isdigit(): # 인덱스 문자열인지 확인
+                                    idx = int(k)
+                                    self.log_message(f"  DEBUG_NAVIGATE_LIST: Accessing index {idx} in target (type: {type(target)})") # 디버깅: 리스트 접근
+                                    target = target[idx]
+                                else: # 키 이름
+                                    self.log_message(f"  DEBUG_NAVIGATE_DICT: Accessing key '{k}' in target (type: {type(target)})") # 디버깅: 딕셔너리 접근
+                                    target = target[k]
+
+                            # 마지막 키로 값 변경
+                            last_key = keys[-1]
+                            if last_key.isdigit():
+                                final_idx = int(last_key)
+                                self.log_message(f"  DEBUG_CHANGE_VALUE: Setting target[{final_idx}] = '{translated_text[:30]}...'") # 디버깅: 값 변경
+                                target[final_idx] = translated_text
+                            else:
+                                self.log_message(f"  DEBUG_CHANGE_VALUE: Setting target['{last_key}'] = '{translated_text[:30]}...'") # 디버깅: 값 변경
+                                target[last_key] = translated_text
+                            change_count += 1
+                            self.log_message(f"  DEBUG_CHANGE_SUCCESS: Incremented change_count to {change_count}") # 디버깅: 성공
+                        except (KeyError, IndexError, TypeError) as e:
+                            self.log_message(f"⚠️ 경로 오류 ({path}, Keys: {keys}): {e}")
+                            continue # 다음 항목으로 넘어감
+
+                    self.log_message(f"INFO_FILE_SUMMARY: File {filename}, processed items: {len(items)}, successful changes: {change_count}") # 디버깅: 파일 처리 요약
+                    if change_count > 0:
+                        with open(file_path, 'w', encoding='utf-8') as f:
+                            json.dump(content, f, ensure_ascii=False, indent=4)
+                        self.log_message(f"✅ {filename}: {change_count}개 적용, 파일 저장 성공")
+                        applied_count += change_count
+                    else:
+                        self.log_message(f"ℹ️ {filename}: 변경 사항 없음, 저장 생략")
+
             except Exception as e:
                 self.log_message(f"❌ {filename} 처리 에러: {e}")
 
