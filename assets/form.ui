@@ -20,55 +20,24 @@
    <string>Form</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
-   <item row="0" column="10" rowspan="2">
-    <widget class="QPlainTextEdit" name="systemPrompt_plainTextEdit"/>
-   </item>
-   <item row="1" column="5">
-    <widget class="QPushButton" name="csvLoad_pushButton">
+   <item row="0" column="2">
+    <widget class="QPushButton" name="modelRefresh_pushButton">
      <property name="maximumSize">
       <size>
-       <width>60</width>
+       <width>70</width>
        <height>16777215</height>
       </size>
      </property>
-     <property name="text">
-      <string>CSV</string>
-     </property>
-    </widget>
-   </item>
-   <item row="2" column="0" colspan="11">
-    <widget class="QTableWidget" name="result_tableWidget">
-     <column>
-      <property name="text">
-       <string>새 행</string>
-      </property>
-     </column>
-     <column>
-      <property name="text">
-       <string>새 행</string>
-      </property>
-     </column>
-     <column>
-      <property name="text">
-       <string>새 행</string>
-      </property>
-     </column>
-     <column>
-      <property name="text">
-       <string>새 행</string>
-      </property>
-     </column>
-    </widget>
-   </item>
-   <item row="0" column="2">
-    <widget class="QPushButton" name="modelRefresh_pushButton">
      <property name="text">
       <string>모델갱신</string>
      </property>
     </widget>
    </item>
-   <item row="0" column="4">
-    <widget class="QPushButton" name="allStop_pushButton">
+   <item row="3" column="0" colspan="11">
+    <widget class="QTableView" name="result_tableView"/>
+   </item>
+   <item row="1" column="3">
+    <widget class="QPushButton" name="folderFind_pushButton">
      <property name="maximumSize">
       <size>
        <width>60</width>
@@ -76,20 +45,20 @@
       </size>
      </property>
      <property name="text">
-      <string>중지</string>
+      <string>폴더</string>
      </property>
     </widget>
    </item>
-   <item row="1" column="7">
-    <widget class="QPushButton" name="extract_pushButton">
-     <property name="maximumSize">
+   <item row="1" column="0" colspan="3">
+    <widget class="QLineEdit" name="folderPath_lineEdit">
+     <property name="minimumSize">
       <size>
-       <width>60</width>
-       <height>16777215</height>
+       <width>330</width>
+       <height>0</height>
       </size>
      </property>
-     <property name="text">
-      <string>추출</string>
+     <property name="placeholderText">
+      <string>폴더경로</string>
      </property>
     </widget>
    </item>
@@ -112,7 +81,59 @@
      </property>
     </widget>
    </item>
-   <item row="0" column="7">
+   <item row="0" column="8">
+    <widget class="QPushButton" name="translate_pushButton">
+     <property name="minimumSize">
+      <size>
+       <width>70</width>
+       <height>0</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>70</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>번역</string>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="10" rowspan="3">
+    <widget class="QPlainTextEdit" name="systemPrompt_plainTextEdit">
+     <property name="placeholderText">
+      <string>SystemPrompt 입력</string>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="7">
+    <widget class="QPushButton" name="extract_pushButton">
+     <property name="maximumSize">
+      <size>
+       <width>70</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>추출</string>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="8">
+    <widget class="QPushButton" name="insert_pushButton">
+     <property name="maximumSize">
+      <size>
+       <width>70</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>삽입</string>
+     </property>
+    </widget>
+   </item>
+   <item row="1" column="8">
     <widget class="QPushButton" name="verification_pushButton">
      <property name="minimumSize">
       <size>
@@ -122,7 +143,7 @@
      </property>
      <property name="maximumSize">
       <size>
-       <width>60</width>
+       <width>70</width>
        <height>16777215</height>
       </size>
      </property>
@@ -131,39 +152,7 @@
      </property>
     </widget>
    </item>
-   <item row="1" column="4">
-    <widget class="QPushButton" name="folderFind_pushButton">
-     <property name="maximumSize">
-      <size>
-       <width>60</width>
-       <height>16777215</height>
-      </size>
-     </property>
-     <property name="text">
-      <string>폴더</string>
-     </property>
-    </widget>
-   </item>
-   <item row="0" column="8">
-    <widget class="QPushButton" name="translate_pushButton">
-     <property name="minimumSize">
-      <size>
-       <width>60</width>
-       <height>0</height>
-      </size>
-     </property>
-     <property name="maximumSize">
-      <size>
-       <width>60</width>
-       <height>16777215</height>
-      </size>
-     </property>
-     <property name="text">
-      <string>번역</string>
-     </property>
-    </widget>
-   </item>
-   <item row="0" column="5">
+   <item row="1" column="7">
     <widget class="QPushButton" name="delLine_pushButton">
      <property name="sizePolicy">
       <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
@@ -179,48 +168,70 @@
      </property>
      <property name="maximumSize">
       <size>
-       <width>60</width>
+       <width>70</width>
        <height>16777215</height>
       </size>
      </property>
      <property name="text">
-      <string>세미검증</string>
+      <string>사전준비</string>
      </property>
     </widget>
    </item>
-   <item row="1" column="0" colspan="3">
-    <widget class="QLineEdit" name="folderPath_lineEdit">
-     <property name="minimumSize">
-      <size>
-       <width>330</width>
-       <height>0</height>
-      </size>
-     </property>
-    </widget>
-   </item>
-   <item row="1" column="8">
-    <widget class="QPushButton" name="insert_pushButton">
-     <property name="maximumSize">
-      <size>
-       <width>60</width>
-       <height>16777215</height>
-      </size>
-     </property>
-     <property name="text">
-      <string>삽입</string>
-     </property>
-    </widget>
-   </item>
-   <item row="1" column="6">
+   <item row="2" column="2">
     <widget class="QPushButton" name="saveCSV_pushButton">
      <property name="maximumSize">
       <size>
-       <width>60</width>
+       <width>70</width>
        <height>16777215</height>
       </size>
      </property>
      <property name="text">
       <string>저장</string>
+     </property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="csvLoad_pushButton">
+     <property name="maximumSize">
+      <size>
+       <width>70</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>불러오기</string>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="7">
+    <widget class="QPushButton" name="allStop_pushButton">
+     <property name="maximumSize">
+      <size>
+       <width>70</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>중지</string>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="option_pushButton">
+     <property name="minimumSize">
+      <size>
+       <width>60</width>
+       <height>0</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>60</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <property name="text">
+      <string>옵션</string>
      </property>
     </widget>
    </item>

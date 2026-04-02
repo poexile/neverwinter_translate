@@ -56,6 +56,7 @@ class TranslateWorker(QThread):
             remaining_seconds = remaining * avg_time  # 🔹 남은 시간 추정
             
             self.progress.emit(completed, total, remaining_seconds)
+            QApplication.processEvents()
         
         if not self._abort:
             self.finished.emit()
